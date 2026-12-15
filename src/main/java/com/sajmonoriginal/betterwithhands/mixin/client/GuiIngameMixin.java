@@ -167,7 +167,7 @@ public abstract class GuiIngameMixin extends Gui {
         
         int slotX;
         if (leftHandMode) {
-            slotX = hotbarX + 182 - 2;
+            slotX = hotbarX + 182 + 4;
         } else {
             slotX = hotbarX - SLOT_SIZE - 4;
         }
@@ -250,8 +250,12 @@ public abstract class GuiIngameMixin extends Gui {
         int mainHandSlotX = screenWidth / 2 - 91 + relativeSlot * 20;
         int mainHandSlotY = screenHeight - 22 - 1;
         
-        if (indicatorType == com.sajmonoriginal.betterwithhands.option.IndicatorType.BORDER) {
-            this.mc.textureManager.loadTexture("/assets/betterwithhands/textures/gui/selector.png").bind();
+        if (indicatorType == com.sajmonoriginal.betterwithhands.option.IndicatorType.BORDER
+                || indicatorType == com.sajmonoriginal.betterwithhands.option.IndicatorType.VANILLA) {
+            String tex = indicatorType == com.sajmonoriginal.betterwithhands.option.IndicatorType.VANILLA
+                ? "/assets/betterwithhands/textures/gui/hand_vanilla.png"
+                : "/assets/betterwithhands/textures/gui/selector.png";
+            this.mc.textureManager.loadTexture(tex).bind();
             
             if (dualWieldSwords && offhandAnimProgress > 0.01F) {
                 betterWithHands$drawTexturedRect(offhandSlotX - 1, offhandSlotY - 1, 24, 24);

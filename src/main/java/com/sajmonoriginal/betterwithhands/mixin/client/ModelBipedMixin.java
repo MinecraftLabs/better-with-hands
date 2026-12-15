@@ -29,6 +29,9 @@ public class ModelBipedMixin {
 
     @Inject(method = "setupAnimation", at = @At("TAIL"))
     private void applyOffhandSwing(float limbSwing, float limbYaw, float ticksExisted, float headYaw, float headPitch, float scale, CallbackInfo ci) {
+        if (OffhandSwingHelper.hasOffhandItem()) {
+            this.armLeft.xRot = this.armLeft.xRot * 0.5F - 0.31415927F;
+        }
         float swingProgress = OffhandSwingHelper.getOffhandSwingProgress();
         if (swingProgress > 0.0F) {
             float bodyRotation = MathHelper.sin(MathHelper.sqrt(swingProgress) * (float) Math.PI * 2.0F) * -0.2F;

@@ -132,4 +132,10 @@ tasks {
     }
 }
 
-configurations.configureEach { exclude(group = "org.lwjgl.lwjgl") }
+configurations.configureEach {
+    exclude(group = "org.lwjgl.lwjgl")
+    resolutionStrategy.dependencySubstitution {
+        substitute(module("legacy-lwjgl3:legacy-lwjgl3"))
+            .using(module("com.github.Better-than-Adventure:legacy-lwjgl3:${libs.versions.legacyLwjgl.get()}"))
+    }
+}

@@ -56,6 +56,8 @@ public class NetServerHandlerMixin {
                     double yPlaced = dis.readDouble();
                     
                     handleUseOffhand(blockX, blockY, blockZ, Side.getSideById(sideId), xPlaced, yPlaced);
+                } else if (action == 5) {
+                    handleUseOffhandAir();
                 }
                 
                 ci.cancel();
@@ -107,6 +109,27 @@ public class NetServerHandlerMixin {
                 if (offhand.stackSize <= 0) {
                     offhandInventory.betterWithHands$setOffhandItem(null);
                 }
+                OffhandSyncHelper.syncOffhandToOwner(this.playerEntity, offhandInventory.betterWithHands$getOffhandItem());
+            }
+        } finally {
+            offhandInventory.betterWithHands$setUsingOffhand(false);
+        }
+    }
+
+    private void handleUseOffhandAir() {
+        OffhandCapable offhandInventory = (OffhandCapable) this.playerEntity.inventory;
+        ItemStack offhand = offhandInventory.betterWithHands$getOffhandItem();
+        if (offhand == null || !this.playerEntity.getGamemode().canInteract()) {
+            return;
+        }
+
+        World world = this.playerEntity.world;
+        int prevSize = offhand.stackSize;
+        offhandInventory.betterWithHands$setUsingOffhand(true);
+        try {
+            ItemStack result = offhand.useItemRightClick(world, this.playerEntity);
+            if (result != offhand || (result != null && result.stackSize != prevSize)) {
+                offhandInventory.betterWithHands$setOffhandItem((result != null && result.stackSize > 0) ? result : null);
                 OffhandSyncHelper.syncOffhandToOwner(this.playerEntity, offhandInventory.betterWithHands$getOffhandItem());
             }
         } finally {

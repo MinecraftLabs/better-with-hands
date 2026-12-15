@@ -36,12 +36,15 @@ public abstract class MobRendererPlayerMixin extends MobRenderer<Player> {
     private void setOffhandSwingProgress(Tessellator tessellator, Player player, double x, double y, double z, float yaw, float partialTick, CallbackInfo ci) {
         float swingProgress = ((OffhandSwingCapable) player).betterWithHands$getOffhandSwingProgress(partialTick);
         OffhandSwingHelper.setOffhandSwingProgress(swingProgress);
+        ItemStack offhand = player.inventory != null ? ((OffhandCapable) player.inventory).betterWithHands$getOffhandItem() : null;
+        OffhandSwingHelper.setHasOffhandItem(offhand != null);
     }
 
     @SuppressWarnings("java:S107")
     @Inject(method = "render(Lnet/minecraft/client/render/tessellator/Tessellator;Lnet/minecraft/core/entity/player/Player;DDDFF)V", at = @At("RETURN"))
     private void clearOffhandSwingProgress(Tessellator tessellator, Player player, double x, double y, double z, float yaw, float partialTick, CallbackInfo ci) {
         OffhandSwingHelper.setOffhandSwingProgress(0.0F);
+        OffhandSwingHelper.setHasOffhandItem(false);
     }
 
     @Inject(method = "renderSpecials(Lnet/minecraft/core/entity/player/Player;F)V", at = @At("RETURN"))

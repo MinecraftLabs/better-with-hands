@@ -1,12 +1,12 @@
 package com.sajmonoriginal.betterwithhands.mixin.client;
 
+import com.sajmonoriginal.betterwithhands.option.BetterWithHandsOptions;
 import com.sajmonoriginal.betterwithhands.util.DualWieldHelper;
 import com.sajmonoriginal.betterwithhands.util.DynamicPriorityHelper;
 import com.sajmonoriginal.betterwithhands.util.OffhandCapable;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.entity.Entity;
 import net.minecraft.core.entity.player.Player;
 import net.minecraft.core.item.ItemStack;
 import net.minecraft.core.util.phys.HitResult;
@@ -23,30 +23,43 @@ public abstract class MinecraftMixin {
     private void onClickWithDualSwords(int button, boolean state, boolean hitBlock, CallbackInfo ci) {
         Minecraft mc = Minecraft.getMinecraft();
         Player player = mc.thePlayer;
-        
-        if (!state || player == null) {
+
+        if (!state || player == null || player.getHeldObject() != null) {
             return;
         }
-        
+
         ItemStack mainHand = player.inventory.getCurrentItem();
         ItemStack offHand = ((OffhandCapable) player.inventory).betterWithHands$getOffhandItem();
-        
+
         if (!DynamicPriorityHelper.isDualWieldingSwords(mainHand, offHand)) {
             return;
         }
-        
+
+        boolean leftHandMode = mc.gameSettings != null
+            && ((BetterWithHandsOptions) mc.gameSettings).betterWithHands$getLeftHandMode().value;
+        HitResult hit = mc.objectMouseOver;
+
         if (button == 0) {
-            HitResult hit = mc.objectMouseOver;
             if (hit != null && hit.hitType == HitResult.HitType.ENTITY && hit.entity != null) {
-                DualWieldHelper.setUseOffhandForAttack(true);
+                DualWieldHelper.setUseOffhandForAttack(!leftHandMode);
             }
         } else if (button == 1) {
-            HitResult hit = mc.objectMouseOver;
             if (hit != null && hit.hitType == HitResult.HitType.ENTITY && hit.entity != null) {
+                if (mc.playerController.interact(player, hit.entity)) {
+                    ci.cancel();
+                    return;
+                }
+                DualWieldHelper.setUseOffhandForAttack(leftHandMode);
+                mc.playerController.swingItem(true);
                 player.attackTargetEntityWithCurrentItem(hit.entity);
+                ci.cancel();
+            } else if (hit != null && hit.hitType == HitResult.HitType.TILE) {
+                // Allow normal block/container/anchor interaction when right-clicking blocks with dual swords
+                return;
+            } else {
+                mc.playerController.swingItem(false);
+                ci.cancel();
             }
-            mc.playerController.swingItem(false);
-            ci.cancel();
         }
     }
 }

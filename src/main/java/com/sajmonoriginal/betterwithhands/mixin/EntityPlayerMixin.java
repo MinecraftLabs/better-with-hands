@@ -1,6 +1,7 @@
 package com.sajmonoriginal.betterwithhands.mixin;
 
 import com.sajmonoriginal.betterwithhands.util.DualWieldHelper;
+import com.sajmonoriginal.betterwithhands.util.DynamicPriorityHelper;
 import com.sajmonoriginal.betterwithhands.util.OffhandCapable;
 import com.sajmonoriginal.betterwithhands.util.OffhandLogicHelper;
 import com.sajmonoriginal.betterwithhands.util.OffhandSwingCapable;
@@ -29,6 +30,10 @@ public abstract class EntityPlayerMixin implements OffhandSwingCapable {
     private float betterWithHands$offhandSwingProgress = 0.0F;
     @Unique
     private float betterWithHands$offhandPrevSwingProgress = 0.0F;
+    @Unique
+    private boolean betterWithHands$swappedForAttack = false;
+    @Unique
+    private boolean betterWithHands$swappedForEntityUse = false;
 
     public ItemStack getOffhandItem() {
         return ((OffhandCapable) this.inventory).betterWithHands$getOffhandItem();
@@ -60,7 +65,7 @@ public abstract class EntityPlayerMixin implements OffhandSwingCapable {
     @Inject(method = "tick", at = @At("TAIL"))
     private void updateOffhandSwing(CallbackInfo ci) {
         this.betterWithHands$offhandPrevSwingProgress = this.betterWithHands$offhandSwingProgress;
-        
+
         if (this.betterWithHands$offhandSwinging) {
             this.betterWithHands$offhandSwingProgressInt++;
             if (this.betterWithHands$offhandSwingProgressInt >= 8) {
@@ -70,7 +75,7 @@ public abstract class EntityPlayerMixin implements OffhandSwingCapable {
         } else {
             this.betterWithHands$offhandSwingProgressInt = 0;
         }
-        
+
         this.betterWithHands$offhandSwingProgress = (float) this.betterWithHands$offhandSwingProgressInt / 8.0F;
     }
 
@@ -79,16 +84,72 @@ public abstract class EntityPlayerMixin implements OffhandSwingCapable {
 
     @Inject(method = "attackTargetEntityWithCurrentItem", at = @At("HEAD"))
     private void onAttackStart(Entity target, CallbackInfo ci) {
+        this.betterWithHands$swappedForAttack = false;
+        OffhandCapable inv = (OffhandCapable) this.inventory;
         if (DualWieldHelper.shouldUseOffhandForAttack()) {
-            ((OffhandCapable) this.inventory).betterWithHands$swapHands();
+            inv.betterWithHands$swapHands();
+            this.betterWithHands$swappedForAttack = true;
+            return;
+        }
+        ItemStack mainHand = this.inventory.getCurrentItem();
+        ItemStack offhand = inv.betterWithHands$getOffhandItem();
+        if (offhand != null && !DynamicPriorityHelper.isDualWieldingSwords(mainHand, offhand)) {
+            boolean useOffhand = false;
+            if (inv.betterWithHands$getDynamicPriority()) {
+                useOffhand = DynamicPriorityHelper.shouldUseOffhandForAction(
+                    mainHand, offhand, DynamicPriorityHelper.ActionType.ATTACK, null);
+            } else {
+                useOffhand = inv.betterWithHands$getSwapPriority()
+                    || (inv.betterWithHands$getUseWhenEmpty() && mainHand == null);
+            }
+            if (useOffhand) {
+                inv.betterWithHands$swapHands();
+                this.betterWithHands$swappedForAttack = true;
+            }
         }
     }
 
     @Inject(method = "attackTargetEntityWithCurrentItem", at = @At("RETURN"))
     private void onAttackEnd(Entity target, CallbackInfo ci) {
-        if (DualWieldHelper.shouldUseOffhandForAttack()) {
+        if (this.betterWithHands$swappedForAttack) {
             ((OffhandCapable) this.inventory).betterWithHands$swapHands();
-            DualWieldHelper.clearUseOffhandForAttack();
+            this.betterWithHands$swappedForAttack = false;
+        }
+        DualWieldHelper.clearUseOffhandForAttack();
+    }
+
+    @Inject(method = "useCurrentItemOnEntity", at = @At("HEAD"))
+    private void onUseEntityStart(Entity target, CallbackInfoReturnable<Boolean> cir) {
+        this.betterWithHands$swappedForEntityUse = false;
+        OffhandCapable inv = (OffhandCapable) this.inventory;
+        ItemStack mainHand = this.inventory.getCurrentItem();
+        ItemStack offhand = inv.betterWithHands$getOffhandItem();
+        if (offhand != null && !DynamicPriorityHelper.isDualWieldingSwords(mainHand, offhand)) {
+            boolean useOffhand;
+            if (inv.betterWithHands$getDynamicPriority()) {
+                useOffhand = DynamicPriorityHelper.shouldUseOffhandForAction(
+                    mainHand, offhand, DynamicPriorityHelper.ActionType.USE, null);
+            } else {
+                useOffhand = inv.betterWithHands$getSwapPriority()
+                    || (inv.betterWithHands$getUseWhenEmpty() && mainHand == null);
+            }
+            if (useOffhand) {
+                inv.betterWithHands$setUsingOffhand(true);
+                this.betterWithHands$swappedForEntityUse = true;
+            }
+        }
+    }
+
+    @Inject(method = "useCurrentItemOnEntity", at = @At("RETURN"))
+    private void onUseEntityEnd(Entity target, CallbackInfoReturnable<Boolean> cir) {
+        if (this.betterWithHands$swappedForEntityUse) {
+            OffhandCapable inv = (OffhandCapable) this.inventory;
+            inv.betterWithHands$setUsingOffhand(false);
+            ItemStack offhand = inv.betterWithHands$getOffhandItem();
+            if (offhand != null && offhand.stackSize <= 0) {
+                inv.betterWithHands$setOffhandItem(null);
+            }
+            this.betterWithHands$swappedForEntityUse = false;
         }
     }
 
@@ -97,18 +158,18 @@ public abstract class EntityPlayerMixin implements OffhandSwingCapable {
         OffhandCapable offhandInventory = (OffhandCapable) this.inventory;
         ItemStack mainHand = this.inventory.getCurrentItem();
         ItemStack offhand = offhandInventory.betterWithHands$getOffhandItem();
-        
+
         if (OffhandLogicHelper.shouldUseOffhand(mainHand, offhand, offhandInventory)) {
             if (offhand != null) {
                 int dropAmount = dropFullStack ? offhand.stackSize : 1;
                 ItemStack toDrop = offhand.copy();
                 toDrop.stackSize = dropAmount;
-                
+
                 offhand.stackSize -= dropAmount;
                 if (offhand.stackSize <= 0) {
                     offhandInventory.betterWithHands$setOffhandItem(null);
                 }
-                
+
                 this.dropPlayerItemWithRandomChoice(toDrop, false);
             }
             ci.cancel();

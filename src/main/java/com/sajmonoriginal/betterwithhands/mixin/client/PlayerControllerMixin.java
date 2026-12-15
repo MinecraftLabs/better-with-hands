@@ -109,6 +109,39 @@ public abstract class PlayerControllerMixin {
         }
     }
 
+    @Inject(method = "useItemStackOnNothing", at = @At("HEAD"), cancellable = true)
+    private void onUseItemInAir(Player player, World world, ItemStack itemstack, CallbackInfoReturnable<Boolean> cir) {
+        if (player == null || world == null || player.getHeldObject() != null || !player.getGamemode().canInteract()) {
+            return;
+        }
+        OffhandCapable inv = (OffhandCapable) player.inventory;
+        ItemStack offhand = inv.betterWithHands$getOffhandItem();
+        if (offhand != null && shouldUseOffhandForUse(itemstack)) {
+            this.betterWithHands$lastActionUsedOffhand = true;
+            if (this.mc.isMultiplayerWorld()) {
+                ((OffhandSwingCapable) player).betterWithHands$swingOffhand();
+                betterWithHands$sendOffhandSwingPacket();
+                betterWithHands$sendUseOffhandAirPacket();
+                cir.setReturnValue(true);
+                return;
+            }
+            int prevSize = offhand.stackSize;
+            inv.betterWithHands$setUsingOffhand(true);
+            try {
+                ItemStack result = offhand.useItemRightClick(world, player);
+                if (result != offhand || (result != null && result.stackSize != prevSize)) {
+                    inv.betterWithHands$setOffhandItem((result != null && result.stackSize > 0) ? result : null);
+                    ((OffhandSwingCapable) player).betterWithHands$swingOffhand();
+                    cir.setReturnValue(true);
+                } else {
+                    cir.setReturnValue(false);
+                }
+            } finally {
+                inv.betterWithHands$setUsingOffhand(false);
+            }
+        }
+    }
+
     @Unique
     private boolean shouldUseOffhandForUse(ItemStack mainHandItem) {
         if (this.mc.thePlayer == null || this.mc.gameSettings == null) {
@@ -150,7 +183,10 @@ public abstract class PlayerControllerMixin {
         
         if (DynamicPriorityHelper.isDualWieldingSwords(mainHand, offHand)) {
             boolean rightMouseDown = org.lwjgl.input.Mouse.isButtonDown(1);
-            if (rightMouseDown) {
+            boolean leftHandMode = this.mc.gameSettings != null
+                && ((BetterWithHandsOptions) this.mc.gameSettings).betterWithHands$getLeftHandMode().value;
+            boolean useOffhandSwing = rightMouseDown ? leftHandMode : !leftHandMode;
+            if (!useOffhandSwing) {
                 return;
             }
             if (this.swingCooldown == 0 || force) {
@@ -302,6 +338,20 @@ public abstract class PlayerControllerMixin {
             this.mc.getSendQueue().addToSendQueue(packet);
         } catch (Exception e) {
             BetterWithHandsMod.LOGGER.error("Failed to send use offhand packet", e);
+        }
+    }
+
+    @Unique
+    private void betterWithHands$sendUseOffhandAirPacket() {
+        try {
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            DataOutputStream dos = new DataOutputStream(baos);
+            dos.writeByte(5);
+
+            PacketCustomPayload packet = new PacketCustomPayload(BetterWithHandsMod.MOD_ID, baos.toByteArray());
+            this.mc.getSendQueue().addToSendQueue(packet);
+        } catch (Exception e) {
+            BetterWithHandsMod.LOGGER.error("Failed to send use offhand air packet", e);
         }
     }
 }

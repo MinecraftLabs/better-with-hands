@@ -136,12 +136,15 @@ public abstract class InventoryPlayerMixin implements OffhandCapable {
         }
     }
 
-    @Inject(method = "insertItem", at = @At("TAIL"))
+    @Inject(method = "insertItem", at = @At("HEAD"))
     private void tryInsertIntoOffhand(ItemStack stackToAdd, boolean useHotbarOffset, CallbackInfo ci) {
-        if (stackToAdd == null || stackToAdd.stackSize <= 0) {
+        if (stackToAdd == null || stackToAdd.stackSize <= 0 || this.usingOffhand) {
             return;
         }
-        
+        if (this.player != null && !this.player.getGamemode().canInteract()) {
+            return;
+        }
+
         if (this.offhandItem != null && this.offhandItem.canStackWith(stackToAdd)) {
             int maxStack = Math.min(this.offhandItem.getMaxStackSize(), stackToAdd.getMaxStackSize());
             int canAdd = maxStack - this.offhandItem.stackSize;
@@ -154,10 +157,22 @@ public abstract class InventoryPlayerMixin implements OffhandCapable {
         }
     }
 
+    @Inject(method = "transferAllContents", at = @At("TAIL"))
+    private void transferOffhandContents(ContainerInventory previousInventory, CallbackInfo ci) {
+        if (previousInventory instanceof OffhandCapable) {
+            OffhandCapable prev = (OffhandCapable) previousInventory;
+            this.offhandItem = prev.betterWithHands$getOffhandItem();
+            this.swapPriority = prev.betterWithHands$getSwapPriority();
+            this.useWhenEmpty = prev.betterWithHands$getUseWhenEmpty();
+            this.dynamicPriority = prev.betterWithHands$getDynamicPriority();
+            prev.betterWithHands$setOffhandItem(null);
+        }
+    }
+
     @Inject(method = "decrementAnimations", at = @At("TAIL"))
     private void updateOffhandAnimation(CallbackInfo ci) {
-        if (this.offhandItem != null && this.player.world != null) {
-            this.offhandItem.updateAnimation(this.player.world, this.player, 40, false);
+        if (this.offhandItem != null && this.player != null && this.player.world != null) {
+            this.offhandItem.updateAnimation(this.player.world, this.player, 40, true);
         }
     }
 

@@ -4,6 +4,7 @@ import com.sajmonoriginal.betterwithhands.option.BetterWithHandsOptions;
 import com.sajmonoriginal.betterwithhands.option.IndicatorType;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.InputDevice;
 import net.minecraft.client.option.GameSettings;
 import net.minecraft.client.option.KeyBinding;
@@ -12,6 +13,11 @@ import net.minecraft.client.option.OptionEnum;
 import org.lwjgl.input.Keyboard;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.io.File;
 
 @Environment(EnvType.CLIENT)
 @Mixin(value = GameSettings.class, remap = false)
@@ -40,6 +46,18 @@ public class GameSettingsMixin implements BetterWithHandsOptions {
 
     @Unique
     private KeyBinding betterWithHands$keySwapHands;
+
+    @Inject(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/option/GameSettings;loadOptions()V"))
+    private void betterWithHands$initOptionsBeforeLoad(Minecraft mc, File optionsFile, CallbackInfo ci) {
+        betterWithHands$getUseOffhandWhenMainEmpty();
+        betterWithHands$getSwapHandPriority();
+        betterWithHands$getIndicatorType();
+        betterWithHands$getShowIndicatorOnlyWithOffhand();
+        betterWithHands$getLeftHandMode();
+        betterWithHands$getDynamicHandPriority();
+        betterWithHands$getKeySwapPriority();
+        betterWithHands$getKeySwapHands();
+    }
 
     @Override
     public OptionBoolean betterWithHands$getUseOffhandWhenMainEmpty() {
